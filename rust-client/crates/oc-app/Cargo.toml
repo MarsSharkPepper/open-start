@@ -1,0 +1,16 @@
+[package]
+name = "oc-app"
+description = "open-context desktop client (Rust + Ratatui)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "open-context"
+path = "src/main.rs"
+
+[dependencies]
+oc-core = { path = "../oc-core" }
+anyhow.workspace = true
