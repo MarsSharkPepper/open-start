@@ -1,0 +1,54 @@
+# ---- OS / editors ----
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ---- Claude Code local state (machine-specific permissions/config) ----
+.claude/
+
+# ---- Secrets / env (keep the example template) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+build/
+
+# ---- Node ----
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- Java / Maven ----
+target/
+*.class
+
+# ---- Rust ----
+target/
+
+# ---- Build output (shared across stacks) ----
+dist/
+
+# ---- Logs ----
+*.log
+
+# ---- Project run artifacts (analysis reports / LLM-input dumps) ----
+oc-reports/
+*-llm-input.dump

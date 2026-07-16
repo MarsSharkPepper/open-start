@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coder-profile"
+version = "0.1.0"
+description = "Offline agent that analyzes local coding-agent transcripts (Claude Code, Codex CLI) into a Markdown usage profile with proficiency-tiered advice."
+requires-python = ">=3.10"
+dependencies = [
+    "anthropic>=0.40.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+coder-profile = "coder_profile.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["coder_profile*"]
+
+[tool.setuptools.package-data]
+coder_profile = ["py.typed"]

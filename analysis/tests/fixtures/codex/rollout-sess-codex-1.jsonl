@@ -1,0 +1,9 @@
+{"timestamp":"2026-07-14T11:00:00Z","type":"session_meta","payload":{"id":"sess-codex-1","cwd":"/tmp/demo-codex","timestamp":"2026-07-14T11:00:00Z","originator":"codex-cli","cli_version":"0.1"}}
+{"timestamp":"2026-07-14T11:00:01Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"explain this function"}]}}
+{"timestamp":"2026-07-14T11:00:05Z","type":"response_item","payload":{"type":"reasoning","content":[{"type":"reasoning_text","text":"thinking about the function"}]}}
+{"timestamp":"2026-07-14T11:00:10Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"it does X"}]}}
+{"timestamp":"2026-07-14T11:01:00Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"fix the bug now"}]}}
+{"timestamp":"2026-07-14T11:01:05Z","type":"response_item","payload":{"type":"function_call","name":"shell","call_id":"fc1","arguments":"{\"command\":\"npm test\"}"}}
+{"timestamp":"2026-07-14T11:01:10Z","type":"response_item","payload":{"type":"function_call_output","call_id":"fc1","error":true,"output":{"text":"SyntaxError: unexpected token"}}}
+{"timestamp":"2026-07-14T11:01:15Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"fixed"}]}}
+{"timestamp":"2026-07-14T11:01:16Z","type":"event_msg","payload":{"type":"task_complete"}}
