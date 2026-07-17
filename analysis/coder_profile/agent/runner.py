@@ -69,7 +69,7 @@ class LLMConfig:
     auth_token: Optional[str] = None         # None -> SDK picks up ANTHROPIC_AUTH_TOKEN
     no_thinking: bool = False                # drop thinking:{type:adaptive} (self-hosted backends)
     no_cache: bool = False                   # drop cache_control (self-hosted backends)
-    max_tokens: int = 16000
+    max_tokens: int = 32000
 
     @classmethod
     def from_env(cls) -> "LLMConfig":

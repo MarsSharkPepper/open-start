@@ -227,6 +227,47 @@ TOOL_DEFINITIONS: list[dict] = [
             "required": ["source", "project", "path"],
         },
     },
+    {
+        "name": "peek_installed_skills",
+        "description": (
+            "扫描本机已安装的 Claude Code skills/plugins(来自 ~/.claude/plugins/),"
+            "与 proficiency.skills_used 做差集,识别「装了但没用」的 skill。"
+            "给 skill 使用建议时调一次即可。门控由 --no-project-context 控制。"
+            "Codex 源没有 skill 概念,调用后可能返回空。"
+        ),
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    },
+    {
+        "name": "peek_skill_catalog",
+        "description": (
+            "拉取 Anthropic 官方 marketplace(当前 256 个 Claude Code plugin)并按 GitHub star 排序,"
+            "用于「该装但没装」的 skill 推荐。catalog 是全局数据,不随项目变化——"
+            "整个 agent run 调一次即可,后续项目复用结果。"
+            "默认 top_n=12;按 category 缩小范围时 top_n=6 即可。"
+            "需 GITHUB_TOKEN 环境变量以避免 60 req/h 限流;缺失时降级 cap 到前 60 个 + unauthed=true。"
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "description": (
+                        "可选:按 manifest 的 category 字段过滤。14 个枚举值之一:"
+                        "development / productivity / database / monitoring / security / "
+                        "deployment / design / learning / testing / automation / migration / "
+                        "location / math。"
+                    ),
+                },
+                "top_n": {"type": "integer", "default": 12},
+                "min_stars": {
+                    "type": "integer",
+                    "default": 0,
+                    "description": "过滤低 star;stars_unknown(拉取失败的)条目永远保留。",
+                },
+            },
+            "required": [],
+        },
+    },
 ]
 
 
@@ -255,6 +296,8 @@ class ToolContext:
     _project_stats: dict[tuple[str, str], ProjectStats] = field(default_factory=dict)
     _project_root_cache: dict[tuple[str, str], Optional[Path]] = field(default_factory=dict)
     _global_stats: Optional[GlobalStats] = None
+    _installed_skills_cache: Optional[dict] = None
+    _skill_catalog_cache: Optional[dict] = None
     # Outputs the runner picks up after the loop ends.
     narratives: dict[tuple[str, str], dict] = field(default_factory=dict)
     aggregate_narrative: Optional[dict] = None
@@ -490,6 +533,31 @@ class ToolContext:
             return {"error": "项目根未解析或已不存在"}
         return read_file_snippet(root, path, max_chars=max_chars) or {"error": "读取失败"}
 
+    def peek_installed_skills(self) -> dict:
+        self.tool_call_log.append("peek_installed_skills")
+        if not self.project_context:
+            return {"disabled": "项目上下文门控已关闭(--no-project-context)。"}
+        if self._installed_skills_cache is None:
+            from ..skills import scan_installed_skills
+            self._installed_skills_cache = scan_installed_skills()
+        return self._installed_skills_cache
+
+    def peek_skill_catalog(
+        self,
+        category: Optional[str] = None,
+        top_n: int = 12,
+        min_stars: int = 0,
+    ) -> dict:
+        # No project_context gating — catalog is global remote data, not user FS.
+        self.tool_call_log.append(
+            f"peek_skill_catalog(category={category},top_n={top_n},min_stars={min_stars})"
+        )
+        from ..skill_catalog import get_skill_catalog
+        # NOTE: get_skill_catalog reads/writes ~/.claude/cache/skills/ itself;
+        # no ToolContext-level cache because marketplace+stars view is shared
+        # across calls but filter/sort args vary per call.
+        return get_skill_catalog(category=category, top_n=top_n, min_stars=min_stars)
+
     def submit_narrative(self, source: str, project: str, payload: dict) -> dict:
         key = (source, project)
         if key in self.narratives:
@@ -567,6 +635,14 @@ class ToolContext:
                     source=arguments["source"], project=arguments["project"],
                     path=arguments["path"],
                     max_chars=int(arguments.get("max_chars", 2000)),
+                )
+            elif name == "peek_installed_skills":
+                result = self.peek_installed_skills()
+            elif name == "peek_skill_catalog":
+                result = self.peek_skill_catalog(
+                    category=arguments.get("category"),
+                    top_n=int(arguments.get("top_n", 12)),
+                    min_stars=int(arguments.get("min_stars", 0)),
                 )
             else:
                 result = {"error": f"unknown tool: {name}"}

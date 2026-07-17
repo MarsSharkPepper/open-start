@@ -1,0 +1,63 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "sample-marketplace",
+  "description": "Fixture marketplace for test_skill_catalog_mocked. 8 plugins covering URL forms, missing fields, categories.",
+  "owner": {"name": "test", "email": "test@example.com", "url": "https://example.com"},
+  "plugins": [
+    {
+      "name": "alpha-skill",
+      "description": "Alpha skill for sorting test. Has stars=1000.",
+      "category": "development",
+      "author": {"name": "alice"},
+      "homepage": "https://github.com/alice/alpha-skill",
+      "source": {"source": "github", "url": "https://github.com/alice/alpha-skill"}
+    },
+    {
+      "name": "beta-skill",
+      "description": "Beta skill. .git suffix URL form. stars=50.",
+      "category": "development",
+      "author": {"name": "bob"},
+      "homepage": "https://github.com/bob/beta-skill",
+      "source": {"source": "git", "url": "https://github.com/bob/beta-skill.git", "ref": "main"}
+    },
+    {
+      "name": "gamma-skill",
+      "description": "Gamma skill. git+ssh URL form. stars=10 (below default min_stars=0 cutoff test).",
+      "category": "database",
+      "author": "carol",
+      "source": {"source": "git", "url": "git+ssh://git@github.com/carol/gamma-skill.git"}
+    },
+    {
+      "name": "delta-skill",
+      "description": "Delta skill. No source.url (in-marketplace plugin, source=path string). stars unknown.",
+      "category": "productivity",
+      "author": {"name": "dave"},
+      "source": "./local/delta-skill"
+    },
+    {
+      "name": "epsilon-skill",
+      "description": "Epsilon skill. Missing category.",
+      "author": {"name": "eve"},
+      "source": {"source": "github", "url": "https://github.com/eve/epsilon-skill"}
+    },
+    {
+      "name": "zeta-skill",
+      "description": "Zeta skill. Missing author. stars=500.",
+      "category": "security",
+      "source": {"source": "github", "url": "https://github.com/eve/zeta-skill"}
+    },
+    {
+      "name": "eta-skill",
+      "description": "Eta skill. String author form. stars=200.",
+      "category": "development",
+      "author": "frank",
+      "homepage": "https://example.com/eta",
+      "source": {"source": "github", "url": "https://github.com/frank/eta-skill"}
+    },
+    {
+      "name": "theta-skill",
+      "description": "Theta skill. No source field at all.",
+      "category": "monitoring"
+    }
+  ]
+}

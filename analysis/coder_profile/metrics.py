@@ -55,6 +55,16 @@ _TEST_CMD = re.compile(
 )
 _MUTATION_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit", "Update"}
 _VERIFY_TOOLS = {"Read", "Grep", "Glob"}
+# Slash commands that are built-in Claude Code CLI subcommands, not user-defined
+# skills. Used to filter /clear, /compact, etc. out of skill_usage aggregation.
+# These are matched against the command name with the leading "/" stripped,
+# case-insensitively. Keep alphabetical for readability; order does not matter.
+_BUILTIN_CLI_COMMANDS = frozenset({
+    "agents", "bug", "clear", "compact", "config", "cost", "doctor",
+    "exit", "fast", "help", "hooks", "init", "login", "logout", "mcp",
+    "memory", "model", "output-style", "permissions", "quit", "release-notes",
+    "resume", "status", "upgrade", "vim",
+})
 _LANG_CMD = re.compile(
     r"\b(python3|python|node|npm|pnpm|yarn|mvn|gradle|cargo|rustc|gcc|g\+\+|"
     r"javac|ruby|php|dotnet|make|cmake|go)\b"
@@ -115,6 +125,7 @@ class SessionStats:
     verification_score: Optional[float]  # verified mutations / mutations
     avg_latency_seconds: Optional[float]
     languages: set[str]
+    skill_usage: Counter            # skill name (no leading /) -> call count
 
     @property
     def tool_error_rate(self) -> float:
@@ -135,6 +146,9 @@ class ProficiencySignals:
     high_level_ratio: float                 # 0..1
     avg_prompt_len: float
     mutation_to_exploration_ratio: float    # edits vs reads
+    # Auxiliary signals — NOT used for tier rating. Derived from skill_usage.
+    skills_used: list[str]                  # deduped, sorted skill names
+    skills_total_uses: int
 
 
 @dataclass
@@ -246,6 +260,7 @@ def _langs_from_tool(name: str, inp: dict) -> set[str]:
 def compute_session_stats(events: list[Event]) -> SessionStats:
     tool_calls: Counter = Counter()
     commands: Counter = Counter()
+    skill_usage: Counter = Counter()
     error_clusters: Counter = Counter()
     error_samples: dict = {}
     prompts: list[PromptSummary] = []
@@ -289,10 +304,23 @@ def compute_session_stats(events: list[Event]) -> SessionStats:
         elif e.kind == THINKING:
             thinking_chars += len(e.text or "")
         elif e.kind == COMMAND:
-            commands[(e.text or "").strip() or "/unknown"] += 1
+            cmd_text = (e.text or "").strip()
+            commands[cmd_text or "/unknown"] += 1
+            # Normalize: strip leading "/", take first whitespace-delimited token,
+            # skip built-in CLI subcommands (/clear, /compact, etc.).
+            sn_raw = cmd_text[1:] if cmd_text.startswith("/") else cmd_text
+            sn = sn_raw.split()[0] if sn_raw else ""
+            if sn and sn.lower() not in _BUILTIN_CLI_COMMANDS:
+                skill_usage[sn] += 1
         elif e.kind == TOOL_CALL:
-            tool_calls[e.tool_name or "unknown"] += 1
-            languages |= _langs_from_tool(e.tool_name or "", e.tool_input or {})
+            tname = e.tool_name or "unknown"
+            tool_calls[tname] += 1
+            languages |= _langs_from_tool(tname, e.tool_input or {})
+            # Skill tool calls carry {"skill": "<name>"} in tool_input.
+            if tname == "Skill":
+                sn = (e.tool_input or {}).get("skill")
+                if sn and isinstance(sn, str):
+                    skill_usage[sn] += 1
         elif e.kind == TOOL_RESULT:
             tool_results_total += 1
             if e.is_error:
@@ -328,6 +356,7 @@ def compute_session_stats(events: list[Event]) -> SessionStats:
         verification_score=verification,
         avg_latency_seconds=latency,
         languages=languages,
+        skill_usage=skill_usage,
     )
 
 
@@ -403,6 +432,7 @@ def compute_project_stats(sessions: list[SessionStats]) -> ProjectStats:
 
     tool_dist: Counter = Counter()
     commands: Counter = Counter()
+    skill_usage: Counter = Counter()
     err_clusters: Counter = Counter()
     err_samples: dict = {}
     prompt_lengths: list[int] = []
@@ -429,6 +459,7 @@ def compute_project_stats(sessions: list[SessionStats]) -> ProjectStats:
     for s in sessions:
         tool_dist.update(s.tool_calls)
         commands.update(s.commands)
+        skill_usage.update(s.skill_usage)
         err_clusters.update(s.error_clusters)
         for k, v in s.error_samples.items():
             err_samples.setdefault(k, v)
@@ -476,6 +507,8 @@ def compute_project_stats(sessions: list[SessionStats]) -> ProjectStats:
         high_level_ratio=high_level / n_prompts,
         avg_prompt_len=statistics.mean(prompt_lengths) if prompt_lengths else 0.0,
         mutation_to_exploration_ratio=mut_expl,
+        skills_used=sorted(k for k, c in skill_usage.items() if c > 0),
+        skills_total_uses=sum(skill_usage.values()),
     )
 
     return ProjectStats(
@@ -565,6 +598,8 @@ def project_stats_to_dict(p: ProjectStats) -> dict:
             "high_level_ratio": round(p.proficiency.high_level_ratio, 3),
             "avg_prompt_len": round(p.proficiency.avg_prompt_len, 1),
             "mutation_to_exploration_ratio": round(p.proficiency.mutation_to_exploration_ratio, 3),
+            "skills_used": p.proficiency.skills_used,
+            "skills_total_uses": p.proficiency.skills_total_uses,
         },
     }
 

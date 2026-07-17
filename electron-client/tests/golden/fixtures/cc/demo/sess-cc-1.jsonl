@@ -1,0 +1,12 @@
+{"type":"user","timestamp":"2026-07-14T10:00:00Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"user","content":"帮我实现 foo 函数"}}
+{"type":"assistant","timestamp":"2026-07-14T10:00:05Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"assistant","content":[{"type":"text","text":"好的"},{"type":"tool_use","id":"tu1","name":"Edit","input":{"file_path":"/tmp/demo-cc/foo.py","new_string":"def foo(): return 1"}}]}}
+{"type":"user","timestamp":"2026-07-14T10:00:10Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","is_error":true,"content":"File has not been read yet"}]}}
+{"type":"assistant","timestamp":"2026-07-14T10:00:15Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu2","name":"Read","input":{"file_path":"/tmp/demo-cc/foo.py"}}]}}
+{"type":"user","timestamp":"2026-07-14T10:00:20Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu2","content":"def foo(): ..."}]}}
+{"type":"assistant","timestamp":"2026-07-14T10:00:25Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu3","name":"Edit","input":{"file_path":"/tmp/demo-cc/foo.py","new_string":"def foo(): return 2"}}]}}
+{"type":"user","timestamp":"2026-07-14T10:00:30Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu3","content":"ok"}]}}
+{"type":"assistant","timestamp":"2026-07-14T10:00:35Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"assistant","content":[{"type":"text","text":"done"}]}}
+{"type":"user","timestamp":"2026-07-14T10:05:00Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"user","content":"再写一个测试"}}
+{"type":"assistant","timestamp":"2026-07-14T10:05:05Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"assistant","content":[{"type":"text","text":"ok"},{"type":"tool_use","id":"tu4","name":"Write","input":{"file_path":"/tmp/demo-cc/test_foo.py","content":"def test(): assert foo() == 2"}}]}}
+{"type":"user","timestamp":"2026-07-14T10:05:10Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu4","content":"wrote"}]}}
+{"type":"assistant","timestamp":"2026-07-14T10:05:15Z","sessionId":"sess-cc-1","cwd":"/tmp/demo-cc","message":{"role":"assistant","content":[{"type":"text","text":"ok"}]}}

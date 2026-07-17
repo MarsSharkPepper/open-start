@@ -121,12 +121,187 @@ def test_rules_based_narrative_renders() -> None:
         assert section in md, f"missing section {section!r}"
 
 
+def test_skill_usage_extraction() -> None:
+    """Skill 工具调用 + slash command 都进 skill_usage Counter;
+    built-in CLI commands (/clear 等) 被过滤掉。"""
+    src = ClaudeCodeSource()
+    refs = src.discover(FIXTURES / "cc_skills")
+    assert len(refs) == 1, f"expected 1 cc_skills session, got {len(refs)}"
+    events = list(src.load_session(refs[0]))
+    s = compute_session_stats(events)
+    # /commit slash command (bare form, matched by _SLASH_RE), with leading / stripped
+    assert s.skill_usage.get("commit") == 1, f"commit not tracked: {dict(s.skill_usage)}"
+    # <command-name>/review-pr</command-name> via XML tag — regression coverage
+    # for the _COMMAND_RE closing-tag fix (used to be </command>, now </command-name>).
+    assert s.skill_usage.get("review-pr") == 1, f"<command-name> form not parsed: {dict(s.skill_usage)}"
+    # Skill tool call carries {"skill": "frontend-design"}
+    assert s.skill_usage.get("frontend-design") == 1, f"Skill tool not tracked: {dict(s.skill_usage)}"
+    # /clear is in the built-in CLI command blocklist
+    assert "clear" not in s.skill_usage, f"/clear should be filtered: {dict(s.skill_usage)}"
+
+
+def test_scan_installed_skills_mocked() -> None:
+    """scan_installed_skills 用 fixture plugins 目录,返回 fake-skill/fake-cmd
+    + built-in skills;skill body 不应泄漏。"""
+    from coder_profile import skills as skills_mod
+    from coder_profile.skills import scan_installed_skills
+    orig_home = skills_mod.PLUGINS_HOME
+    skills_mod.PLUGINS_HOME = FIXTURES / "plugins"
+    try:
+        result = scan_installed_skills()
+        names = {s["name"] for s in result["installed"]}
+        assert "fake-skill" in names, f"fake-skill missing: {names}"
+        assert "fake-cmd" in names, f"fake-cmd missing: {names}"
+        # built-in skills should always appear
+        assert "claude-api" in names, f"builtin missing: {names}"
+        # skill body must not leak — only frontmatter is read
+        flat = str(result)
+        assert "should NOT be read" not in flat, "skill body leaked into result"
+        # fixture install should not produce unscannable entries
+        assert not result["unscannable"], f"unexpected unscannable: {result['unscannable']}"
+    finally:
+        skills_mod.PLUGINS_HOME = orig_home
+
+
+def test_skill_catalog_mocked() -> None:
+    """get_skill_catalog 解析 fixture marketplace + mock GitHub API。
+    覆盖:URL 三种形态、缺失字段、category/min_stars/top_n 过滤、null stars 排序、缓存命中。"""
+    import base64
+    import json
+    import re
+    import tempfile
+    import urllib.error
+    import urllib.request
+
+    from coder_profile import skill_catalog as sc
+    from coder_profile.skill_catalog import get_skill_catalog
+
+    STARS = {
+        ("alice", "alpha-skill"): 1000,
+        ("bob", "beta-skill"): 50,
+        ("carol", "gamma-skill"): 10,
+        ("eve", "epsilon-skill"): 0,
+        ("eve", "zeta-skill"): 500,
+        ("frank", "eta-skill"): 200,
+    }
+
+    class _MockResp:
+        def __init__(self, body: bytes, status: int = 200):
+            self._body = body
+            self.status = status
+
+        def read(self) -> bytes:
+            return self._body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    call_log: list[str] = []
+
+    def _mock_urlopen(url, *args, **kwargs):
+        url_str = url.full_url if hasattr(url, "full_url") else str(url)
+        call_log.append(url_str)
+        if "marketplace.json" in url_str:
+            fixture = (FIXTURES / "marketplace" / "sample_marketplace.json").read_bytes()
+            encoded = base64.b64encode(fixture).decode("ascii")
+            body = json.dumps({"content": encoded, "encoding": "base64"}).encode("utf-8")
+            return _MockResp(body)
+        m = re.search(r"/repos/([^/]+)/([^/?#]+)", url_str)
+        if m:
+            owner, repo = m.group(1), m.group(2)
+            stars = STARS.get((owner, repo))
+            if stars is None:
+                raise urllib.error.HTTPError(url_str, 404, "not found", {}, None)
+            body = json.dumps({"stargazers_count": stars}).encode("utf-8")
+            return _MockResp(body)
+        raise ValueError(f"unexpected URL: {url_str}")
+
+    orig_urlopen = urllib.request.urlopen
+
+    def run(**kwargs):
+        return get_skill_catalog(cache_home=Path(_tmp.name), github_token=None, **kwargs)
+
+    _tmp = tempfile.TemporaryDirectory()
+    try:
+        urllib.request.urlopen = _mock_urlopen
+
+        # Default call: top_n=12, no filter.
+        call_log.clear()
+        result = run()
+        skills = result["skills"]
+        assert len(skills) == 8, f"expected 8 skills, got {len(skills)}: {[s['name'] for s in skills]}"
+        # Sorted by stars desc, null-stars last (then by name).
+        assert skills[0]["name"] == "alpha-skill" and skills[0]["stars"] == 1000
+        assert skills[1]["name"] == "zeta-skill" and skills[1]["stars"] == 500
+        assert skills[2]["name"] == "eta-skill" and skills[2]["stars"] == 200
+        # URL form parsing: beta (.git suffix), gamma (git+ssh form).
+        beta = next(s for s in skills if s["name"] == "beta-skill")
+        assert beta["stars"] == 50, f"beta URL .git suffix parse failed: {beta}"
+        gamma = next(s for s in skills if s["name"] == "gamma-skill")
+        assert gamma["stars"] == 10, f"gamma git+ssh URL parse failed: {gamma}"
+        # Null-stars entries sorted last, by name asc within null group.
+        assert skills[-1]["name"] == "theta-skill"
+        assert skills[-2]["name"] == "delta-skill"
+        assert skills[-1]["stars_unknown"] is True
+        assert skills[-2]["stars_unknown"] is True
+        # Stats + unauthed flag.
+        stats = result["stats"]
+        assert stats["stars_fetched"] == 6, f"stars_fetched wrong: {stats}"
+        assert stats["stars_unknown"] == 2, f"stars_unknown wrong: {stats}"
+        assert result["unauthed"] is True
+        first_call_count = len(call_log)
+        # 1 marketplace + 6 repo lookups = 7 HTTP calls expected.
+        assert first_call_count == 7, f"first call HTTP count: {first_call_count}: {call_log}"
+
+        # Cache: second call (same args) should hit cache for both marketplace and stars.
+        call_log.clear()
+        run()
+        cached_count = len(call_log)
+        assert cached_count == 0, f"second call should hit cache, got {cached_count} HTTP: {call_log}"
+
+        # category filter.
+        dev = run(category="development")
+        dev_names = [s["name"] for s in dev["skills"]]
+        assert dev_names == ["alpha-skill", "eta-skill", "beta-skill"], f"category filter wrong: {dev_names}"
+
+        # min_stars filter: null-stars entries kept.
+        popular = run(min_stars=100)
+        popular_names = [s["name"] for s in popular["skills"]]
+        assert "beta-skill" not in popular_names, f"min_stars=100 should filter beta (50): {popular_names}"
+        assert "delta-skill" in popular_names, f"min_stars should keep null-stars entries: {popular_names}"
+        assert "theta-skill" in popular_names, f"min_stars should keep null-stars entries: {popular_names}"
+    finally:
+        urllib.request.urlopen = orig_urlopen
+        _tmp.cleanup()
+
+    # top_n=3 with FRESH cache: pre-sort by name (no cached stars), candidates = alpha/beta/delta.
+    _tmp2 = tempfile.TemporaryDirectory()
+    try:
+        urllib.request.urlopen = _mock_urlopen
+        result = get_skill_catalog(top_n=3, cache_home=Path(_tmp2.name), github_token=None)
+        skills = result["skills"]
+        assert len(skills) == 3, f"top_n=3 should return 3: {[s['name'] for s in skills]}"
+        # alpha (1000), beta (50), delta (null).
+        assert skills[0]["name"] == "alpha-skill" and skills[0]["stars"] == 1000
+        assert skills[1]["name"] == "beta-skill" and skills[1]["stars"] == 50
+        assert skills[2]["name"] == "delta-skill" and skills[2]["stars_unknown"] is True
+    finally:
+        urllib.request.urlopen = orig_urlopen
+        _tmp2.cleanup()
+
+
 def main() -> int:
     tests = [
         test_cc_loader_and_metrics,
         test_codex_loader_and_metrics,
         test_project_aggregation_and_privacy,
         test_rules_based_narrative_renders,
+        test_skill_usage_extraction,
+        test_scan_installed_skills_mocked,
+        test_skill_catalog_mocked,
     ]
     failed = 0
     for t in tests:

@@ -1,0 +1,52 @@
+# electron-builder config. Run with:
+#   npm run package:mac     → dist/OpenContext-<ver>-arm64.dmg + -x64.dmg
+#   npm run package:win     → dist/OpenContext Setup <ver>.exe
+#   npm run package:linux   → dist/OpenContext-<ver>.AppImage
+#
+# Unsigned for now (Gatekeeper manual allow on mac, SmartScreen warning on
+# win). Signing + notarization hooks land when Apple Developer ID + Windows
+# Authenticode certificates are wired up.
+
+appId: dev.opencontext.desktop
+productName: OpenContext
+copyright: Copyright © 2026 open-context
+
+directories:
+  output: dist
+  buildResources: build
+
+# Ship the bundled output only — source/ and tests/ stay out of the asar.
+files:
+  - out/**/*
+  - package.json
+  - '!**/.env*'
+  - '!**/node_modules/*/{CHANGELOG.md,README.md,readme.md,readme}'
+  - '!**/node_modules/**/{test,tests,__tests__}/**'
+  - '!**/*.{md,markdown}'
+  - '!**/.{idea,git,cache,vscode,DS_Store}'
+
+mac:
+  target:
+    - dmg
+  category: public.app-category.developer-tools
+
+dmg:
+  contents:
+    - { x: 130, y: 220 }
+    - { x: 410, y: 220, type: link, path: /Applications }
+
+win:
+  target:
+    - nsis
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+
+linux:
+  target:
+    - AppImage
+  category: Development
+  maintainer: open-context

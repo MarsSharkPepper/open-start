@@ -35,7 +35,7 @@ from .base import (
     parse_ts,
 )
 
-_COMMAND_RE = re.compile(r"<command-name>([^<]+)</command>")
+_COMMAND_RE = re.compile(r"<command-name>([^<]+)</command-name>")
 _SLASH_RE = re.compile(r"^\s*(/\w[\w-]*)")
 
 # Cap each tool-input value so a single huge Edit/Bash doesn't blow up memory.

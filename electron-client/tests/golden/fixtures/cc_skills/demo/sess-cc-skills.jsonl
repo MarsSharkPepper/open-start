@@ -1,0 +1,7 @@
+{"type":"user","timestamp":"2026-07-14T11:00:00Z","sessionId":"sess-cc-skills","cwd":"/tmp/skills-demo","message":{"role":"user","content":"/commit"}}
+{"type":"user","timestamp":"2026-07-14T11:00:15Z","sessionId":"sess-cc-skills","cwd":"/tmp/skills-demo","message":{"role":"user","content":"<command-name>/review-pr</command-name>"}}
+{"type":"user","timestamp":"2026-07-14T11:00:30Z","sessionId":"sess-cc-skills","cwd":"/tmp/skills-demo","message":{"role":"user","content":"/clear"}}
+{"type":"user","timestamp":"2026-07-14T11:01:00Z","sessionId":"sess-cc-skills","cwd":"/tmp/skills-demo","message":{"role":"user","content":"用 frontend-design skill 帮我做个组件"}}
+{"type":"assistant","timestamp":"2026-07-14T11:01:05Z","sessionId":"sess-cc-skills","cwd":"/tmp/skills-demo","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu1","name":"Skill","input":{"skill":"frontend-design"}}]}}
+{"type":"user","timestamp":"2026-07-14T11:01:10Z","sessionId":"sess-cc-skills","cwd":"/tmp/skills-demo","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","content":"ok"}]}}
+{"type":"assistant","timestamp":"2026-07-14T11:01:15Z","sessionId":"sess-cc-skills","cwd":"/tmp/skills-demo","message":{"role":"assistant","content":[{"type":"text","text":"done"}]}}
