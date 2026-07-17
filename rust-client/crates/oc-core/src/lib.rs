@@ -14,5 +14,6 @@ pub const SCAFFOLD_VERSION: &str = "0.1.0-scaffold";
 
 pub mod agent;
 pub mod metrics;
+pub mod project;
 pub mod report;
 pub mod sources;

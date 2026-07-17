@@ -14,3 +14,24 @@ path = "src/main.rs"
 [dependencies]
 oc-core = { path = "../oc-core" }
 anyhow.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+# HTTP + async.
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "io-util", "fs"] }
+futures-util = "0.3"
+async-stream = "0.3"
+bytes = "1"
+
+# TUI.
+ratatui = "0.28"
+crossterm = "0.27"
+
+# Config + secrets.
+toml = "0.8"
+dirs = "5"
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "linux-native"] }
+base64 = "0.22"
