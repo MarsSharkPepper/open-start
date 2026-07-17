@@ -1,0 +1,52 @@
+# Run python-server in Docker alongside the shared Postgres.
+#
+# Postgres lives in the `server_default` network (created by
+# ../server/docker-compose.yml). We attach there as an external network so
+# `DB_HOST=open-context-pg` resolves to the Postgres container by name.
+#
+# Usage:
+#   1. cp .env.docker.example .env.docker  &&  fill ANTHROPIC_API_KEY
+#   2. docker compose up -d --build
+#   3. docker compose logs -f python-server
+#
+# Source is bind-mounted for hot reload; pyproject.toml changes require
+# `docker compose build` to refresh deps inside the image.
+
+services:
+  python-server:
+    build: .
+    image: open-context-python-server:dev
+    container_name: open-context-python-server
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.docker
+    environment:
+      # Override DB_HOST to the container name on the shared network.
+      DB_HOST: open-context-pg
+      DB_PORT: "5432"
+      DB_USER: oc
+      DB_PASSWORD: oc
+      DB_NAME: opencontext_python
+    volumes:
+      # Bind-mount source for uvicorn --reload. Mounted at /app which is
+      # also WORKDIR in the image, so edits take effect without rebuild.
+      - ./:/app
+      # Keep the image's installed deps even though /app is shadowed —
+      # site-packages lives in /usr/local, not /app, so no extra volume needed.
+    networks:
+      - server_default
+    # Cross-project depends_on is not supported by compose; open-context-pg
+    # is owned by ../server/docker-compose.yml. The FastAPI lifespan retries
+    # the DB connect on startup, so a race here is recovered, not fatal.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=2).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+networks:
+  server_default:
+    external: true

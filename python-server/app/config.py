@@ -34,9 +34,12 @@ class Settings(BaseSettings):
     openai_default_model: str = "gpt-4o-mini"
     anthropic_default_model: str = "claude-3-5-haiku-latest"
 
-    # Default quota assigned on registration
+    # Default quota assigned on registration. Per-request cap matches the
+    # client's DEFAULT_MAX_TOKENS (32k, aligned with Claude Code's documented
+    # default — anthropics/claude-code#18963) so a fresh user isn't immediately
+    # capped below what the agent loop asks for.
     default_daily_token_limit: int = 100_000
-    default_max_tokens_per_request: int = 4096
+    default_max_tokens_per_request: int = 32_000
 
     # Prompt augmentation
     augment_top_n: int = 3

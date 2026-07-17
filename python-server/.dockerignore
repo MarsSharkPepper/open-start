@@ -1,0 +1,28 @@
+# Python build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+
+# Local venv — must never be baked into the image
+.venv/
+venv/
+env/
+
+# Local env / secrets — mounted or passed at runtime instead
+.env
+.env.*
+!.env.docker.example
+
+# Test / cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage*
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
